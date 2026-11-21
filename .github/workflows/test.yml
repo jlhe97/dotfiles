@@ -101,6 +101,8 @@ jobs:
           test "$(git config --global --get b4.send-no-patatt-sign)" = "yes"
       - name: Verify nvim plugins installed
         run: test -d "$HOME/.local/share/nvim/plugged"
+      - name: Test completion and signature behavior
+        run: NVIM_TEST_REQUIRED=1 bats tests/nvim-completion.bats
       - name: Verify the launchd bridge branch
         shell: bash
         run: |
