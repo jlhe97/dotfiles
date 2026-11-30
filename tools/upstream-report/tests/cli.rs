@@ -60,6 +60,8 @@ impl Store {
             .arg(self.0.join("config.json"))
             .arg("--output-dir")
             .arg(self.0.join("output"))
+            .arg("--views")
+            .arg("views.rc")
             .current_dir(&self.0);
         command
     }
@@ -238,14 +240,31 @@ fn real_mailbox_reports_revisions_reviews_and_boundaries() {
     let draft = fs::read_to_string(store.0.join("output/report.md")).unwrap();
     assert!(draft.contains("Revised v2: [café fix]"));
     assert!(!draft.contains("outside period"));
+    let views = fs::read_to_string(store.0.join("views.rc")).unwrap();
+    let mut labels = Vec::new();
+    for line in views.lines().filter(|line| line.trim_start().starts_with('"')) {
+        let values: Vec<String> = serde_json::Deserializer::from_str(line.trim().trim_end_matches('\\').trim())
+            .into_iter()
+            .map(|value| value.unwrap())
+            .collect();
+        let query = values[1].strip_prefix("notmuch://?query=").unwrap();
+        labels.push(values[0].clone());
+        let output = store.run("notmuch", &["count", query]);
+        if values[0] == "Upstream feedback" {
+            assert_eq!(String::from_utf8(output.stdout).unwrap().trim(), "4");
+        }
+    }
+    assert_eq!(labels, ["Upstream activity", "Upstream unread", "Upstream waiting", "Upstream feedback"]);
 }
 
 #[test]
 fn source_failure_does_not_write_partial_outputs() {
     let store = Store::new();
+    fs::write(store.0.join("views.rc"), "previous views").unwrap();
     let output = store.cli().args(["--identity", "contributor@example.com"]).output().unwrap();
     assert!(!output.status.success());
     assert!(!store.0.join("output").exists());
+    assert_eq!(fs::read_to_string(store.0.join("views.rc")).unwrap(), "previous views");
 }
 
 #[test]

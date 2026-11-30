@@ -16,6 +16,8 @@ virtual-mailboxes \
     "Flagged" "notmuch://?query=tag:flagged" \
     "Sent"    "notmuch://?query=folder:Sent"
 
+source `test -r "$HOME/.config/upstream-report/views.rc" && echo "$HOME/.config/upstream-report/views.rc" || echo /dev/null`
+
 # Local Sent syncs to Kernel/Sent, not personal Sent.
 set record = "$my_maildir/Sent"
 set copy = yes
@@ -57,8 +59,9 @@ set strict_threads = yes
 set index_format = "%4C %Z %{%b %d} %-20.20L %s"
 
 set sidebar_visible = no
-set sidebar_width = 30
-set sidebar_format = "%B%?F? [%F]?%* %?N?%N/?%S"
+set sidebar_width = 40
+set sidebar_format = "%D%* %?N?%N/?%S"
+set mail_check_stats = yes
 set sidebar_sort_method = unsorted
 bind index,pager \Cj sidebar-next
 bind index,pager \Ck sidebar-prev

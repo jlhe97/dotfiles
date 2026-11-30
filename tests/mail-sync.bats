@@ -76,6 +76,35 @@ EOF
   [ "$status" -eq 9 ]
 }
 
+@test "mail-sync refreshes opted-in upstream views after indexing" {
+  mkdir -p "$HOME/.config/upstream-report"
+  echo '{}' > "$HOME/.config/upstream-report/config.json"
+  cat > "$MOCK_BIN/upstream-report" <<'EOF'
+#!/bin/bash
+echo "upstream-report:$*" >> "$MAIL_SYNC_TEST_LOG"
+EOF
+  chmod +x "$MOCK_BIN/upstream-report"
+  run "$DOTFILES_DIR/bin/mail-sync"
+  [ "$status" -eq 0 ]
+  [ "$(tail -n 1 "$MAIL_SYNC_TEST_LOG")" = "upstream-report:--views $HOME/.config/upstream-report/views.rc" ]
+  [ "$(sed -n '2p' "$MAIL_SYNC_TEST_LOG")" = 'notmuch:new' ]
+}
+
+@test "upstream refresh failure preserves the mail sync failure" {
+  mkdir -p "$HOME/.config/upstream-report"
+  echo '{}' > "$HOME/.config/upstream-report/config.json"
+  cat > "$MOCK_BIN/upstream-report" <<'EOF'
+#!/bin/bash
+exit 8
+EOF
+  chmod +x "$MOCK_BIN/upstream-report"
+  export MAIL_SYNC_TEST_STATUS=7
+  run "$DOTFILES_DIR/bin/mail-sync"
+  [ "$status" -eq 7 ]
+  [[ "$output" == *"upstream views refresh failed"* ]]
+  [ "$(tail -n 1 "$MAIL_SYNC_TEST_LOG")" = 'notmuch:new' ]
+}
+
 @test "mail-sync refuses legacy whole-account config without syncing or indexing" {
   cat > "$HOME/.mbsyncrc" <<EOF
 Channel fastmail
