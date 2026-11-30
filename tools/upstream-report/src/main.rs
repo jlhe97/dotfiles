@@ -74,6 +74,17 @@ fn query_quote(value: &str) -> String {
     format!("\"{}\"", value.replace('"', "\"\""))
 }
 
+fn thread_query(query: &str) -> String {
+    format!("thread:{}", query_quote(&format!("{{{query}}}")))
+}
+
+fn id_query(ids: &[String]) -> String {
+    if ids.is_empty() {
+        return "id:upstream-report-empty-view".into();
+    }
+    format!("({})", ids.iter().map(|id| format!("id:{}", query_quote(id))).collect::<Vec<_>>().join(" or "))
+}
+
 fn encode(value: &str) -> String {
     value
         .bytes()
@@ -738,6 +749,46 @@ fn render_status(report: &Value) -> String {
     lines.join("\n") + "\n"
 }
 
+fn views(report: &Value, watched: &[String]) -> String {
+    let mut seeds: Vec<_> =
+        strings(report, "identities").iter().map(|identity| format!("from:{}", query_quote(identity))).collect();
+    if !watched.is_empty() {
+        seeds.push(id_query(watched));
+    }
+    let seed = format!("({})", seeds.join(" or "));
+    let mut queries = vec![
+        ("Upstream activity", thread_query(&seed)),
+        ("Upstream unread", format!("{} and tag:unread and not {seed}", thread_query(&seed))),
+    ];
+    for (label, state) in [("Upstream waiting", "awaiting-response"), ("Upstream feedback", "feedback-received")] {
+        let ids = array(report, "series")
+            .iter()
+            .filter(|item| text(item, "state") == state)
+            .map(|item| array(item, "revisions").last().unwrap()["patch_ids"][0].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        queries.push((label, thread_query(&id_query(&ids))));
+    }
+    "# Generated; do not edit.\nvirtual-mailboxes \\\n".to_owned()
+        + &queries
+            .iter()
+            .map(|(label, query)| format!("    {} {}", json!(label), json!(format!("notmuch://?query={query}"))))
+            .collect::<Vec<_>>()
+            .join(" \\\n")
+        + "\n"
+}
+
+fn atomic_write(path: &Path, value: &str) -> Result<()> {
+    let parent = path.parent().filter(|parent| !parent.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(parent)?;
+    let temporary = parent.join(format!(".upstream-report-{}", std::process::id()));
+    fs::write(&temporary, value)?;
+    let result = fs::rename(&temporary, path);
+    if temporary.exists() {
+        fs::remove_file(temporary)?;
+    }
+    Ok(result?)
+}
+
 struct Args {
     since: Option<NaiveDate>,
     until: Option<NaiveDate>,
@@ -746,6 +797,7 @@ struct Args {
     repositories: Vec<String>,
     config: PathBuf,
     output: Option<PathBuf>,
+    views: Option<PathBuf>,
 }
 
 fn args() -> Result<Option<Args>> {
@@ -757,11 +809,12 @@ fn args() -> Result<Option<Args>> {
         repositories: Vec::new(),
         config: home().join(".config/upstream-report/config.json"),
         output: None,
+        views: None,
     };
     let mut args = std::env::args().skip(1);
     while let Some(option) = args.next() {
         if option == "--help" || option == "-h" {
-            println!("upstream-report [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--days N]\n  [--identity EMAIL] [--repo PATH] [--config PATH] [--output-dir PATH]\nDates are UTC; until is exclusive. Default: previous 14 complete days.");
+            println!("upstream-report [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--days N]\n  [--identity EMAIL] [--repo PATH] [--config PATH] [--output-dir PATH] [--views PATH]\nDates are UTC; until is exclusive. Default: previous 14 complete days.");
             return Ok(None);
         }
         let value = args.next().ok_or_else(|| format!("missing value for {option}"))?;
@@ -773,6 +826,7 @@ fn args() -> Result<Option<Args>> {
             "--repo" => result.repositories.push(value),
             "--config" => result.config = expand(&value),
             "--output-dir" => result.output = Some(expand(&value)),
+            "--views" => result.views = Some(expand(&value)),
             _ => return Err(format!("unknown option: {option}").into()),
         }
     }
@@ -813,7 +867,8 @@ fn run() -> Result<()> {
         until.and_hms_opt(0, 0, 0).unwrap().and_utc().timestamp(),
     );
     let watched = strings(&config, "watched_message_ids");
-    let messages = load_mail(&identities, &watched, until)?;
+    let now = Utc::now().timestamp() + 1;
+    let messages = load_mail(&identities, &watched, if args.views.is_some() { now.max(until) } else { until })?;
     let mut repositories = args.repositories;
     repositories.extend(strings(&config, "repositories"));
     let (history, warnings) = b4_history(&repositories);
@@ -830,6 +885,10 @@ fn run() -> Result<()> {
         println!("{}", output.join("report.md").display());
     } else {
         print!("{content}");
+    }
+    if let Some(path) = args.views {
+        let current = build_report(&messages, &identities, since, now, &config["annotations"], &history, &watched);
+        atomic_write(&path, &views(&current, &watched))?;
     }
     Ok(())
 }

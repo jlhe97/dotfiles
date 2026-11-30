@@ -69,7 +69,8 @@ reads the same secret as mbsync. Patches go out unsigned:
 usable patatt.
 
 - `upstream-report --repo ~/src/linux --output-dir DIR`: mail/B4 report, status, and JSON for the previous 14 UTC days; `--since`/`--until` override dates; Cargo builds on first use.
-- `~/.config/upstream-report/config.json`: optional `repositories`, `identities`, `watched_message_ids`, and `annotations` (`note`, `state: "closed"`).
+- `~/.config/upstream-report/config.json`: optional `repositories`, `identities`, `watched_message_ids`, and `annotations` (`note`, `state: "closed"`); enables `mail-sync` view refresh.
+- Upstream views: Activity, Unread, Waiting, Feedback; counts are messages; review mail-based report drafts before posting.
 
 ## Kernel & C/C++
 

@@ -38,4 +38,10 @@ fi
 echo "Indexing (notmuch)..."
 notmuch new
 
+if [ -f "$HOME/.config/upstream-report/config.json" ]; then
+    if ! upstream-report --views "$HOME/.config/upstream-report/views.rc" >/dev/null; then
+        echo "mail-sync: upstream views refresh failed" >&2
+    fi
+fi
+
 exit "$mbsync_status"
