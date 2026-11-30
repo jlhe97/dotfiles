@@ -56,8 +56,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install bats
-        run: brew install bats-core
+      - name: Install test tools
+        run: brew install bats-core notmuch
       - name: Test
         run: bats tests/
 

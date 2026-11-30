@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+exec cargo run --quiet --locked --release \
+    --manifest-path "$script_dir/../tools/upstream-report/Cargo.toml" -- "$@"

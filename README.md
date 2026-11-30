@@ -68,6 +68,9 @@ reads the same secret as mbsync. Patches go out unsigned:
 `b4.send-no-patatt-sign` is set, because `b4 send` fails outright without a
 usable patatt.
 
+- `upstream-report --repo ~/src/linux --output-dir DIR`: mail/B4 report, status, and JSON for the previous 14 UTC days; `--since`/`--until` override dates; Cargo builds on first use.
+- `~/.config/upstream-report/config.json`: optional `repositories`, `identities`, `watched_message_ids`, and `annotations` (`note`, `state: "closed"`).
+
 ## Kernel & C/C++
 
 clangd needs a `compile_commands.json` per project:

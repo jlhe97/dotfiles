@@ -5,6 +5,9 @@ RUN dnf install -y \
     bats \
     ca-certificates \
     git \
+    rust \
+    cargo \
+    notmuch \
     && dnf clean all
 
 WORKDIR /dotfiles
