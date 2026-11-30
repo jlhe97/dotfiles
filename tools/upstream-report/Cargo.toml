@@ -1,0 +1,10 @@
+[package]
+name = "upstream-report"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+
+[dependencies]
+chrono = { version = "=0.4.45", default-features = false, features = ["now"] }
+regex = { version = "=1.13.1", default-features = false, features = ["unicode-case", "unicode-perl"] }
+serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }

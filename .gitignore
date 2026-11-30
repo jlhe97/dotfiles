@@ -18,3 +18,5 @@ install.local
 
 # Mail provider overrides (personal choice of provider, not public).
 .config/dotfiles/mail.conf
+
+tools/upstream-report/target/
