@@ -64,3 +64,5 @@ RUN nvim --headless \
     -c 'lua assert(vim.fn.exists(":KernelCCDB") == 2, "KernelCCDB missing")' \
     -c 'qa' 2>&1 | tee /tmp/nvim-load.log \
     && ! grep -qiE '^(E[0-9]+:|Error)' /tmp/nvim-load.log
+
+RUN NVIM_TEST_REQUIRED=1 bats tests/nvim-completion.bats

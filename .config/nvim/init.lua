@@ -82,17 +82,8 @@ pcall(function()
   require('guess-indent').setup({})
 end)
 
--- command_palette centres the : cmdline; bottom_search deliberately leaves /
--- and ? on the last line. noice wants 0.9, so on 0.8 the pcall leaves the
--- stock cmdline in place.
 pcall(function()
-  require('noice').setup({
-    presets = {
-      command_palette = true,
-      bottom_search = true,
-      long_message_to_split = true,
-    },
-  })
+  require('dotfiles.completion').setup_noice(require('noice'))
 end)
 
 -- Auto-highlight other uses of the word under the cursor (VSCode-style)
@@ -558,43 +549,7 @@ vim.api.nvim_create_autocmd("FileType", {
 
 local ok_cmp, cmp = pcall(require, 'cmp')
 if ok_cmp then
-  cmp.setup({
-    snippet = {
-      expand = function(args)
-        vim.fn['vsnip#anonymous'](args.body)
-      end,
-    },
-    mapping = cmp.mapping.preset.insert({
-      ['<C-b>'] = cmp.mapping.scroll_docs(-4),
-      ['<C-f>'] = cmp.mapping.scroll_docs(4),
-      ['<C-Space>'] = cmp.mapping.complete(),
-      ['<C-e>'] = cmp.mapping.abort(),
-      ['<CR>'] = cmp.mapping.confirm({ select = true }),
-      ['<Tab>'] = cmp.mapping(function(fallback)
-        if cmp.visible() then
-          cmp.select_next_item()
-        elseif vim.fn['vsnip#jumpable'](1) == 1 then
-          vim.fn.feedkeys(vim.api.nvim_replace_termcodes('<Plug>(vsnip-jump-next)', true, true, true), '')
-        else
-          fallback()
-        end
-      end, { 'i', 's' }),
-      ['<S-Tab>'] = cmp.mapping(function(fallback)
-        if cmp.visible() then
-          cmp.select_prev_item()
-        elseif vim.fn['vsnip#jumpable'](-1) == 1 then
-          vim.fn.feedkeys(vim.api.nvim_replace_termcodes('<Plug>(vsnip-jump-prev)', true, true, true), '')
-        else
-          fallback()
-        end
-      end, { 'i', 's' }),
-    }),
-    sources = cmp.config.sources({
-      { name = 'nvim_lsp' },
-      { name = 'vsnip' },
-      { name = 'buffer' },
-    })
-  })
+  require('dotfiles.completion').setup_cmp(cmp)
 end
 
 -- Registered by the machine-local config at the bottom of this file. Called
