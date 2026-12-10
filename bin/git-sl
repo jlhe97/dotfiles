@@ -20,7 +20,7 @@ for pat in "${patterns[@]}"; do
 done
 
 not_public() {
-    git rev-list "$@" --not ${public[@]+"${public[@]}"}
+    git rev-list "$@" --not "${public[@]}"
 }
 
 color=never
@@ -157,8 +157,6 @@ done
 nodes="$bases"
 [ -n "$(not_public -1 HEAD)" ] || nodes="$nodes $head"
 [ -n "$main" ] && nodes="$nodes $main"
-# Never empty: bash 3.2 (macOS) rejects "${arr[@]}" of an empty array under -u.
-[ -n "${nodes// /}" ] || nodes="$head"
 # shellcheck disable=SC2086  # word-splitting the hash list is intended
 read -r -a uniq <<< "$(git rev-list --no-walk=sorted $nodes | tr '\n' ' ')"
 

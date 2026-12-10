@@ -23,8 +23,6 @@ setup() {
     touch "$FAKE_DOTFILES/$f"
   done
   touch \
-    "$FAKE_DOTFILES/.neomutt/macos.rc" \
-    "$FAKE_DOTFILES/.neomutt/linux.rc" \
     "$FAKE_DOTFILES/.config/git/config" \
     "$FAKE_DOTFILES/.config/git/kernel.config" \
     "$FAKE_DOTFILES/.config/git/kernel-commit-template"
@@ -40,7 +38,7 @@ setup() {
 
   DOTFILES_DIR="$FAKE_DOTFILES"
 
-  install_via_brewfile()      { :; }
+  install_neovim()            { :; }
   install_via_packagefile()   { :; }
   install_ghostty()           { :; }
   configure_git()             { :; }
@@ -88,8 +86,6 @@ _uninstall() {
   [ ! -e "$TEST_HOME/.vimrc.plug" ]
   [ ! -e "$TEST_HOME/.zshrc" ]
   [ ! -e "$TEST_HOME/.neomuttrc" ]
-  [ ! -e "$TEST_HOME/.neomutt/macos.rc" ]
-  [ ! -e "$TEST_HOME/.neomutt/linux.rc" ]
   [ ! -e "$TEST_HOME/bin" ]
 }
 
@@ -178,7 +174,7 @@ _uninstall() {
   rm -f "$tmpfile"
 
   DOTFILES_DIR="$FAKE_DOTFILES"
-  install_via_brewfile()      { :; }
+  install_neovim()            { :; }
   install_via_packagefile()   { :; }
   install_ghostty()           { :; }
   configure_git()             { :; }

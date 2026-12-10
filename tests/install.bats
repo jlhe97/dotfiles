@@ -421,36 +421,6 @@ EOF
   [ "$(grep -c 'install -y' "$log")" -eq 4 ]
 }
 
-@test "install_via_packagefile installs each package from pacman.txt via pacman" {
-  local log="$TEST_HOME/pacman.log"
-  cat > "$MOCK_BIN/sudo" << 'EOF'
-#!/bin/bash
-exec "$@"
-EOF
-  cat > "$MOCK_BIN/pacman" << EOF
-#!/bin/bash
-echo "pacman \$*" >> "$log"
-EOF
-  chmod +x "$MOCK_BIN/sudo" "$MOCK_BIN/pacman"
-
-  local fake_dotfiles="$TEST_HOME/fake_dotfiles"
-  mkdir -p "$fake_dotfiles/packages"
-  printf 'tmux\nghostty\n' > "$fake_dotfiles/packages/pacman.txt"
-  DOTFILES_DIR="$fake_dotfiles"
-
-  local orig_path="$PATH"
-  export PATH="$MOCK_BIN"
-
-  run install_via_packagefile
-
-  export PATH="$orig_path"
-  DOTFILES_DIR="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-
-  [ "$status" -eq 0 ]
-  [[ "$(cat "$log")" == *"-S --noconfirm tmux"* ]]
-  [[ "$(cat "$log")" == *"-S --noconfirm ghostty"* ]]
-}
-
 @test "install_via_packagefile returns 1 when the package file is missing" {
   local log="$TEST_HOME/apt.log"
   cat > "$MOCK_BIN/sudo" << 'EOF'
@@ -545,40 +515,6 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$(cat "$log")" == *"install -y tmux"* ]]
   [[ "$(cat "$log")" == *"install -y neovim"* ]]
-}
-
-# ---------------------------------------------------------------------------
-# install_via_brewfile
-# ---------------------------------------------------------------------------
-
-@test "install_via_brewfile warns and returns 1 when brew is not on PATH" {
-  local orig_path="$PATH"
-  export PATH="$MOCK_BIN"
-
-  run install_via_brewfile
-
-  export PATH="$orig_path"
-  [ "$status" -eq 1 ]
-  [[ "$output" == *"[WARN]"* ]]
-  [[ "$output" == *"Homebrew not found"* ]]
-}
-
-@test "install_via_brewfile runs brew bundle when brew is available" {
-  local log="$TEST_HOME/brew.log"
-  cat > "$MOCK_BIN/brew" << EOF
-#!/bin/bash
-echo "brew \$*" >> "$log"
-EOF
-  chmod +x "$MOCK_BIN/brew"
-
-  local orig_path="$PATH"
-  export PATH="$MOCK_BIN:$PATH"
-
-  run install_via_brewfile
-
-  export PATH="$orig_path"
-  [ "$status" -eq 0 ]
-  [[ "$(cat "$log")" == *"bundle install"* ]]
 }
 
 # ---------------------------------------------------------------------------
@@ -760,17 +696,8 @@ EOF
 # Shared helpers
 # ---------------------------------------------------------------------------
 
-# Return the octal mode of $1 on both GNU and BSD stat.
 _mode() {
-  stat -c %a "$1" 2>/dev/null || stat -f %A "$1"
-}
-
-_mock_uname() {
-  cat > "$MOCK_BIN/uname" << EOF
-#!/bin/bash
-[[ "\$1" == "-m" ]] && echo "x86_64" || echo "$1"
-EOF
-  chmod +x "$MOCK_BIN/uname"
+  stat -c %a "$1"
 }
 
 # ---------------------------------------------------------------------------
@@ -985,12 +912,10 @@ _setup_git_fixture() {
 
 setup_bridge_stubs() {
   printf '#!/bin/sh\necho "systemctl $*" >> "%s/calls.log"\nexit 0\n' "$MOCK_BIN" > "$MOCK_BIN/systemctl"
-  printf '#!/bin/sh\necho "launchctl $*" >> "%s/calls.log"\nexit 0\n' "$MOCK_BIN" > "$MOCK_BIN/launchctl"
   printf '#!/bin/sh\nexit 0\n' > "$MOCK_BIN/stunnel"
-  chmod +x "$MOCK_BIN/systemctl" "$MOCK_BIN/launchctl" "$MOCK_BIN/stunnel"
+  chmod +x "$MOCK_BIN/systemctl" "$MOCK_BIN/stunnel"
 
-  # Do not depend on the host having a PEM trust store: a minimal container has
-  # none, and macOS keeps its roots in the Keychain.
+  # Minimal containers may have no PEM trust store.
   touch "$TEST_HOME/ca-bundle.pem"
   export CA_BUNDLE_FILE="$TEST_HOME/ca-bundle.pem"
 }
@@ -1070,8 +995,6 @@ setup_bridge_stubs() {
 
 @test "configure_mail_bridge installs and enables a systemd user unit on Linux" {
   setup_bridge_stubs
-  printf '#!/bin/sh\necho Linux\n' > "$MOCK_BIN/uname"
-  chmod +x "$MOCK_BIN/uname"
   PATH="$MOCK_BIN:$PATH" PROXY_HOST_PORT="proxy.example:8080" \
     run configure_mail_bridge "user@example.com"
   [ "$status" -eq 0 ]
@@ -1080,22 +1003,6 @@ setup_bridge_stubs() {
   [ -f "$unit" ]
   grep -q "^ExecStart=.*stunnel .*fastmail.conf" "$unit"
   grep -q "enable --now stunnel-fastmail.service" "$MOCK_BIN/calls.log"
-}
-
-@test "configure_mail_bridge installs a launchd agent on macOS" {
-  setup_bridge_stubs
-  printf '#!/bin/sh\necho Darwin\n' > "$MOCK_BIN/uname"
-  chmod +x "$MOCK_BIN/uname"
-  PATH="$MOCK_BIN:$PATH" PROXY_HOST_PORT="proxy.example:8080" \
-    run configure_mail_bridge "user@example.com"
-  [ "$status" -eq 0 ]
-
-  local plist="$TEST_HOME/Library/LaunchAgents/com.jlhe.stunnel-fastmail.plist"
-  [ -f "$plist" ]
-  grep -q "<string>com.jlhe.stunnel-fastmail</string>" "$plist"
-  grep -q "fastmail.conf" "$plist"
-  grep -q "bootstrap" "$MOCK_BIN/calls.log"
-  [ ! -f "$TEST_HOME/.config/systemd/user/stunnel-fastmail.service" ]
 }
 
 @test "configure_mail_bridge is a no-op without a proxy" {
@@ -1109,11 +1016,9 @@ setup_bridge_stubs() {
 
 @test "configure_mail_bridge still writes msmtprc when no user service manager exists" {
   setup_bridge_stubs
-  _mock_uname Linux
   printf '#!/bin/sh\nexit 1\n' > "$MOCK_BIN/systemctl"
-  printf '#!/bin/sh\nexit 1\n' > "$MOCK_BIN/launchctl"
   printf '#!/bin/sh\nexit 0\n' > "$MOCK_BIN/msmtp"
-  chmod +x "$MOCK_BIN/systemctl" "$MOCK_BIN/launchctl" "$MOCK_BIN/msmtp"
+  chmod +x "$MOCK_BIN/systemctl" "$MOCK_BIN/msmtp"
 
   PATH="$MOCK_BIN:$PATH" PROXY_HOST_PORT="proxy.example:8080" \
     run configure_mail_bridge "user@example.com"
@@ -1179,7 +1084,6 @@ EOF
 
 @test "configure_mail_bridge follows the configured provider, not a hardcoded host" {
   setup_bridge_stubs
-  _mock_uname Linux
   printf '#!/bin/sh\nexit 0\n' > "$MOCK_BIN/msmtp"
   chmod +x "$MOCK_BIN/msmtp"
 

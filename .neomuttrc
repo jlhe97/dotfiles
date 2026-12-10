@@ -1,5 +1,5 @@
 # Identity and transport settings come from generated ~/.neomutt/local.rc.
-source `uname -s | grep -q Darwin && echo ~/.neomutt/macos.rc || echo ~/.neomutt/linux.rc`
+source `test -f ~/.neomutt/local.rc && echo ~/.neomutt/local.rc || echo /dev/null`
 
 set smtp_pass = "`$HOME/bin/mail-pass`"
 set smtp_authenticators = "plain"

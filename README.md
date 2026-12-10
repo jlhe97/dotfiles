@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/jlhe97/dotfiles/actions/workflows/test.yml/badge.svg)](https://github.com/jlhe97/dotfiles/actions/workflows/test.yml)
 
-Kernel-development setup for macOS, Ubuntu, Fedora and Arch: zsh, tmux, neovim +
+Kernel-development setup for Ubuntu and Fedora: zsh, tmux, neovim +
 clangd, and a local mail stack (mbsync + notmuch + neomutt) wired for
 `git send-email` / `b4`.
 
@@ -53,7 +53,7 @@ Re-run `./install.sh` on existing machines to migrate their generated configs.
 | `mail-sync` | sync the provider's kernel channels, then index fetched mail |
 | `mail-pass --store` | store or rotate the app password |
 | `mail-pass --check` | is a secret present, and in which backend |
-| `mail-timer` | install the periodic-sync timer (launchd / systemd `--user`) |
+| `mail-timer` | install the periodic-sync timer (systemd `--user`) |
 
 The provider lives in `bin/mail-provider` (Fastmail by default); override any
 value in `~/.config/dotfiles/mail.conf`, including `MAIL_FOLDER` (default `Kernel`),
@@ -89,7 +89,7 @@ from `$KERNEL_OBJDIR` / `vim.g.kernel_objdir`.
 `-Wno-error`; without it clang hits its 19-error limit on those flags and
 silently truncates diagnostics for the whole file.
 
-On Linux, we use the repo's defaults when present; otherwise we use our own.
+We use the repo's defaults when present; otherwise we use our own.
 
 nvim detects a kernel tree (`Kbuild` + `Kconfig` + `MAINTAINERS`) and switches
 clangd to `--header-insertion=never`, roots it at the tree, formats with the
@@ -129,7 +129,7 @@ git config sl.public 'origin/* axboe/*'
 
 ## Layout
 
-`.zshrc` · `.tmux.conf` (cross-platform clipboard) · `.vimrc` / `.vimrc.plug` ·
+`.zshrc` · `.tmux.conf` (Wayland/X11 clipboard) · `.vimrc` / `.vimrc.plug` ·
 `.neomuttrc` (notmuch vfolders, patch highlighting, vim keys) ·
 `.config/nvim/init.lua` (LSP, nvim-cmp, NERDTree, fzf) ·
 `.config/clangd/config.yaml` · `bin/` (see above, plus `kernel-ccdb`)
@@ -142,5 +142,5 @@ shellcheck install.sh uninstall.sh bin/*
 docker compose run --rm ubuntu   # or: fedora
 ```
 
-CI runs shellcheck, unit tests on Ubuntu/Fedora/macOS, and full-install e2e on
-Ubuntu, Fedora, Arch and macOS, plus a bridge-mode run.
+CI runs shellcheck, unit tests and full-install e2e on Ubuntu and Fedora,
+plus an Ubuntu bridge-mode run.

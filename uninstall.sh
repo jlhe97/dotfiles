@@ -37,8 +37,6 @@ TARGETS=(
     "$HOME/.zshrc"
     "$HOME/.neomuttrc"
     "$HOME/.ripgreprc"
-    "$HOME/.neomutt/macos.rc"
-    "$HOME/.neomutt/linux.rc"
     "$HOME/bin"
     "$HOME/.config/git/config"
     "$HOME/.config/git/kernel.config"
@@ -63,11 +61,8 @@ uninstall_via_packagefile() {
     elif command -v dnf &>/dev/null; then
         pkg_file="$DOTFILES_DIR/packages/dnf.txt"
         remove_cmd="sudo dnf remove -y"
-    elif command -v pacman &>/dev/null; then
-        pkg_file="$DOTFILES_DIR/packages/pacman.txt"
-        remove_cmd="sudo pacman -Rs --noconfirm"
     else
-        warn "No supported package manager found (apt/dnf/pacman)"
+        warn "No supported package manager found (apt/dnf)"
         return 1
     fi
     if [[ ! -f "$pkg_file" ]]; then
@@ -90,16 +85,12 @@ uninstall_ghostty() {
     trap 'warn "${FUNCNAME[0]}: command failed: $BASH_COMMAND"; trap - ERR' ERR
     if command -v ghostty &> /dev/null; then
         info "Uninstalling ghostty..."
-        if command -v brew &> /dev/null; then
-            brew uninstall ghostty
-        elif command -v apt &> /dev/null; then
+        if command -v apt &> /dev/null; then
             sudo apt remove -y ghostty
             sudo rm -f /etc/apt/sources.list.d/ghostty.list
             sudo rm -f /usr/share/keyrings/ghostty-keyring.gpg
         elif command -v dnf &> /dev/null; then
             sudo dnf remove -y ghostty
-        elif command -v pacman &> /dev/null; then
-            sudo pacman -Rs --noconfirm ghostty
         else
             warn "Could not detect package manager. Please uninstall ghostty manually."
             return 1
@@ -123,18 +114,9 @@ uninstall_ohmyzsh() {
 
 remove_mail_services() {
     trap 'warn "${FUNCNAME[0]}: command failed: $BASH_COMMAND"; trap - ERR' ERR
-    local f label
+    local f
 
-    if [[ "$(uname)" == "Darwin" ]]; then
-        for label in "com.jlhe.$MAIL_BRIDGE_NAME" com.jlhe.mail-sync; do
-            if launchctl print "gui/$(id -u)/$label" &>/dev/null; then
-                launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
-                info "Unloaded launchd agent: $label"
-            fi
-            f="$HOME/Library/LaunchAgents/$label.plist"
-            [ -f "$f" ] && { rm -f "$f"; info "Removed $f"; }
-        done
-    elif command -v systemctl &>/dev/null; then
+    if command -v systemctl &>/dev/null; then
         local unit reloaded=false
         for unit in "$MAIL_BRIDGE_NAME.service" mail-sync.timer mail-sync.service; do
             systemctl --user disable --now "$unit" &>/dev/null || true
@@ -273,8 +255,7 @@ main() {
     echo ""
     echo "The stored mail password was also left in place. Remove it with:"
     echo "  rm -f $MAIL_CRED_FILE"
-    echo "  keyctl unlink \"\$(keyctl search @u user $MAIL_SECRET_SERVICE)\" @u   # Linux"
-    echo "  security delete-generic-password -s $MAIL_SECRET_SERVICE             # macOS"
+    echo "  keyctl unlink \"\$(keyctl search @u user $MAIL_SECRET_SERVICE)\" @u"
     echo "  secret-tool clear service $MAIL_SECRET_SERVICE                       # desktop keyring"
     echo ""
     echo "Local mail in $MAIL_DIR and the notmuch index were left untouched."

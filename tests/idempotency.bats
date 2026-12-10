@@ -26,8 +26,6 @@ setup() {
     touch "$FAKE_DOTFILES/$f"
   done
   touch \
-    "$FAKE_DOTFILES/.neomutt/macos.rc" \
-    "$FAKE_DOTFILES/.neomutt/linux.rc" \
     "$FAKE_DOTFILES/.config/git/config" \
     "$FAKE_DOTFILES/.config/git/kernel.config" \
     "$FAKE_DOTFILES/.config/git/kernel-commit-template"
@@ -50,7 +48,7 @@ setup() {
   # configure_patch_workflow is stubbed for the same reason as configure_git:
   # it writes global git config, and with XDG_CONFIG_HOME inherited from the
   # real environment that can land outside the faked HOME.
-  install_via_brewfile()      { :; }
+  install_neovim()            { :; }
   install_via_packagefile()   { :; }
   install_ghostty()           { :; }
   configure_git()             { :; }

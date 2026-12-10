@@ -9,13 +9,10 @@ setup() {
   TEST_HOME="$(mktemp -d)"
   export HOME="$TEST_HOME"
 
-  # remove_mail_services drives systemctl/launchctl, and main() calls it.
-  # Unstubbed those reach the real user session and stop the developer's own
-  # running services, so stub them for every test in this file.
+  # Stub systemctl so main() cannot stop the developer's mail services.
   mkdir -p "$TEST_HOME/stub"
   printf '#!/bin/sh\nexit 0\n' > "$TEST_HOME/stub/systemctl"
-  printf '#!/bin/sh\nexit 1\n' > "$TEST_HOME/stub/launchctl"
-  chmod +x "$TEST_HOME/stub/systemctl" "$TEST_HOME/stub/launchctl"
+  chmod +x "$TEST_HOME/stub/systemctl"
   export PATH="$TEST_HOME/stub:$PATH"
 
   # Source uninstall.sh functions without triggering `set -e` or `main "$@"`.
@@ -277,20 +274,21 @@ remove_dotfile_symlinks() {
   [[ "$output" == *"not installed"* ]]
 }
 
-@test "uninstall_ghostty uses brew when ghostty and brew are available" {
-  local brew_log="$TEST_HOME/brew.log"
+@test "uninstall_ghostty uses dnf when ghostty and dnf are available" {
+  local log="$TEST_HOME/dnf.log"
   mkdir -p "$TEST_HOME/mock_bin"
-  printf '#!/bin/bash\nexit 0\n'                              > "$TEST_HOME/mock_bin/ghostty"
-  printf '#!/bin/bash\necho "brew $*" >> "%s"\n' "$brew_log" > "$TEST_HOME/mock_bin/brew"
-  chmod +x "$TEST_HOME/mock_bin/ghostty" "$TEST_HOME/mock_bin/brew"
+  printf '#!/bin/bash\nexit 0\n' > "$TEST_HOME/mock_bin/ghostty"
+  printf '#!/bin/bash\nexec "$@"\n' > "$TEST_HOME/mock_bin/sudo"
+  printf '#!/bin/bash\necho "dnf $*" >> "%s"\n' "$log" > "$TEST_HOME/mock_bin/dnf"
+  chmod +x "$TEST_HOME/mock_bin/ghostty" "$TEST_HOME/mock_bin/sudo" "$TEST_HOME/mock_bin/dnf"
   local orig_path="$PATH"
-  export PATH="$TEST_HOME/mock_bin:$PATH"
+  export PATH="$TEST_HOME/mock_bin"
 
   run uninstall_ghostty
 
   export PATH="$orig_path"
   [ "$status" -eq 0 ]
-  [[ "$(cat "$brew_log")" == *"uninstall ghostty"* ]]
+  [[ "$(cat "$log")" == *"remove -y ghostty"* ]]
 }
 
 # ---------------------------------------------------------------------------
@@ -326,13 +324,7 @@ remove_dotfile_symlinks() {
 # remove_mail_services
 # ---------------------------------------------------------------------------
 
-_stub_service_managers() {
-  printf '#!/bin/sh\necho Linux\n' > "$TEST_HOME/stub/uname"
-  chmod +x "$TEST_HOME/stub/uname"
-}
-
 @test "remove_mail_services deletes the generated bridge files" {
-  _stub_service_managers
   mkdir -p "$TEST_HOME/.config/stunnel" "$TEST_HOME/.local/state"
   touch "$TEST_HOME/.config/stunnel/fastmail.conf" \
         "$TEST_HOME/.local/state/stunnel-fastmail.log" \
@@ -349,9 +341,7 @@ _stub_service_managers() {
   local stub="$TEST_HOME/stub"
   mkdir -p "$stub" "$TEST_HOME/.config/systemd/user"
   printf '#!/bin/sh\nexit 0\n' > "$stub/systemctl"
-  printf '#!/bin/sh\nexit 1\n' > "$stub/launchctl"
-  printf '#!/bin/sh\necho Linux\n' > "$stub/uname"
-  chmod +x "$stub/systemctl" "$stub/launchctl" "$stub/uname"
+  chmod +x "$stub/systemctl"
   touch "$TEST_HOME/.config/systemd/user/stunnel-fastmail.service" \
         "$TEST_HOME/.config/systemd/user/mail-sync.timer" \
         "$TEST_HOME/.config/systemd/user/mail-sync.service"
@@ -364,13 +354,11 @@ _stub_service_managers() {
 }
 
 @test "remove_mail_services is a no-op when nothing was installed" {
-  _stub_service_managers
   run remove_mail_services
   [ "$status" -eq 0 ]
 }
 
 @test "remove_mail_services leaves the stored password and local mail alone" {
-  _stub_service_managers
   mkdir -p "$TEST_HOME/.local/state" "$MAIL_DIR"
   touch "$MAIL_CRED_FILE" "$MAIL_DIR/keep"
 

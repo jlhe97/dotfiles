@@ -38,7 +38,6 @@ RUN test -L "$HOME/.tmux.conf" \
     && test -L "$HOME/.config/git/kernel.config" \
     && test -L "$HOME/.config/git/kernel-commit-template" \
     && test -L "$HOME/.ripgreprc" \
-    && test -L "$HOME/.neomutt/linux.rc" \
     && test -L "$HOME/bin"
 
 # A $HOME backup captures a symlink, not what it points at.
