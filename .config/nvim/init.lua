@@ -494,17 +494,11 @@ local capabilities = ok_lsp
   and cmp_nvim_lsp.default_capabilities()
   or vim.lsp.protocol.make_client_capabilities()
 
--- Locate rust-analyzer across platforms:
---   PATH (a distro package, or anything already exported)
---   ~/.cargo/bin (rustup: `rustup component add rust-analyzer`) on macOS/Ubuntu
---   Homebrew prefixes on macOS
 local function rust_analyzer_bin()
   local exe = vim.fn.exepath('rust-analyzer')
   if exe ~= '' then return exe end
   local candidates = {
     vim.fn.expand('~/.cargo/bin/rust-analyzer'),
-    '/opt/homebrew/bin/rust-analyzer',   -- Apple Silicon Homebrew
-    '/usr/local/bin/rust-analyzer',      -- Intel Homebrew
   }
   for _, p in ipairs(candidates) do
     if vim.fn.executable(p) == 1 then return p end
@@ -611,9 +605,7 @@ _G.clangd_extra_candidates = {}
 local function clangd_bin()
   local exe = vim.fn.exepath('clangd')
   if exe ~= '' then return exe end
-  local candidates = { '/opt/homebrew/opt/llvm/bin/clangd' }
-  vim.list_extend(candidates, _G.clangd_extra_candidates)
-  for _, p in ipairs(candidates) do
+  for _, p in ipairs(_G.clangd_extra_candidates) do
     if vim.fn.executable(p) == 1 then return p end
   end
   return 'clangd'

@@ -41,7 +41,7 @@ leftover symlink to a real file on upgrade; without it every `>` in the
 generation block would write through the link into `$DOTFILES_DIR`.
 
 `main()`: resolve identity (`--name`/`--email` → existing `~/.neomutt/local.rc`
-→ prompt) → packages (Brewfile on macOS, package list on Linux) → git
+→ prompt) → packages (apt/dnf package lists) → git
 identity → patch workflow → oh-my-zsh → generate the `GENERATED` files
 → `backup_and_link()` over `FILES`/`DIRS` → vim/nvim plugins.
 
@@ -52,7 +52,7 @@ at those paths is removed.
 
 **Adding a committed dotfile**: `FILES` in `install.sh`, `TARGETS` in
 `uninstall.sh`, `touch "$FAKE_DOTFILES/<file>"` in both idempotency test setups,
-`test -L "$HOME/<file>"` in the three e2e Dockerfiles and the macOS e2e step.
+`test -L "$HOME/<file>"` in the Ubuntu and Fedora e2e Dockerfiles.
 
 **Adding a generated file**: `GENERATED` in both scripts, write it with a plain
 `>` in `main()`, add to `.gitignore`, add to the "generated files are real
@@ -88,13 +88,13 @@ oh-my-zsh). Unit tests use mock binaries in `$MOCK_BIN` with `PATH` ahead of it.
 
 ## CI
 
-`.github/workflows/test.yml` — 5 job definitions, 9 runs after matrix
-expansion: `shellcheck`; `test-linux` (Ubuntu, Fedora in Docker); `test-macos`;
-`e2e` (Ubuntu, Fedora, Arch, Ubuntu bridge); `e2e-macos`. The bridge run uses
+`.github/workflows/test.yml` — 3 job definitions, 6 runs after matrix
+expansion: `shellcheck`; `test-linux` (Ubuntu, Fedora in Docker);
+`e2e` (Ubuntu, Fedora, Ubuntu bridge). The bridge run uses
 `MAIL_MODE=bridge` against an unreachable proxy and asserts the generated
 stunnel conf, systemd unit, `.mbsyncrc` and `.msmtprc`.
 
-Package lists are `packages/{apt,dnf,pacman}.txt`, one per line, `#` and blanks
+Package lists are `packages/{apt,dnf}.txt`, one per line, `#` and blanks
 skipped; `install_via_packagefile()` picks by available package manager.
 
 ## Identity
@@ -127,16 +127,15 @@ bridge unit names all derive from it.
 
 The app password lives in the OS secret store, read only by `bin/mail-pass`:
 
-| Platform | Store |
-|---|---|
-| macOS | Keychain (`security`) |
-| Linux | first non-empty of `secret-tool` (libsecret), `systemd-creds` (host-key encrypted — the only one surviving a reboot), `keyctl` (kernel keyring, lost on reboot) |
+The first non-empty store wins: `secret-tool` (libsecret), `systemd-creds`
+(host-key encrypted, survives reboot), then `keyctl` (kernel keyring, lost
+on reboot).
 
 `pass` was dropped: it drags gpg-agent and a passphrase prompt into the mail
 path. `mail-pass --store` / `--check`. `bin/mail-sync` syncs only the provider's
 kernel group, then runs `notmuch new` even after a partial sync failure;
 `bin/mutt` syncs, opens neomutt, syncs again. `bin/mail-timer` installs a
-periodic-sync timer (launchd or systemd `--user`), once per machine.
+periodic-sync timer (systemd `--user`), once per machine.
 
 When the provider is unreachable directly, `install.sh` detects it and writes
 an stunnel bridge on loopback plus `~/.msmtprc`. Those land in

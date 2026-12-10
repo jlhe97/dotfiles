@@ -98,7 +98,6 @@ local function write_config(text)
 end
 
 function M.refresh()
-  if vim.fn.has('linux') ~= 1 then return end
   local paths, changed, current, directory_configs = {}, {}, {}, {}
   local defaults = table.concat(vim.fn.readfile(defaults_path), '\n')
   for file in pairs(files) do
@@ -126,7 +125,6 @@ function M.refresh()
 end
 
 function M.prepare(file, root)
-  if vim.fn.has('linux') ~= 1 then return nil end
   file = normalize(file)
   local is_new = not files[file]
   files[file] = true

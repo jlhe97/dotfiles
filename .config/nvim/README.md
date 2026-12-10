@@ -90,9 +90,7 @@ Customize commands through `vim.g.agent_commands` in
 clangd needs a `compile_commands.json` — see the repo README for how to
 generate one per build system.
 
-On Linux, we use the repo's defaults when present; otherwise we use our own.
-
-macOS uses native clangd configuration.
+We use the repo's defaults when present; otherwise we use our own.
 
 Reload with `:source $MYVIMRC` and `:ClangdRestart`.
 

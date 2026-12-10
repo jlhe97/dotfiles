@@ -61,8 +61,6 @@ FILES=(
     ".vimrc.plug"
     ".zshrc"
     ".neomuttrc"
-    ".neomutt/macos.rc"
-    ".neomutt/linux.rc"
     ".ripgreprc"
     ".config/git/config"
     ".config/git/kernel.config"
@@ -98,8 +96,6 @@ install_ghostty() {
             sudo apt update && sudo apt install -y ghostty
         elif command -v dnf &> /dev/null; then
             sudo dnf copr enable -y pgdev/ghostty && sudo dnf install -y ghostty
-        elif command -v pacman &> /dev/null; then
-            sudo pacman -S --noconfirm ghostty
         else
             warn "Could not install ghostty. Install manually from https://ghostty.org"
             return 0
@@ -269,24 +265,6 @@ install_ohmyzsh() {
     fi
 }
 
-install_via_brewfile() {
-    trap 'warn "${FUNCNAME[0]}: command failed: $BASH_COMMAND"; trap - ERR' ERR
-    if ! command -v brew &>/dev/null; then
-        warn "Homebrew not found — install from https://brew.sh then re-run"
-        return 1
-    fi
-    info "Installing packages via Brewfile..."
-    brew bundle install --no-upgrade --file="$DOTFILES_DIR/Brewfile"
-    info "Brewfile packages installed"
-    # bear is broken under SIP; compiledb replaces it and has no brew formula.
-    if command -v pipx &>/dev/null; then
-        info "Installing compiledb via pipx..."
-        pipx install compiledb || warn "compiledb install failed — run 'pipx install compiledb' manually"
-    else
-        warn "pipx not found — skipping compiledb (run 'brew install pipx && pipx install compiledb')"
-    fi
-}
-
 install_via_packagefile() {
     trap 'warn "${FUNCNAME[0]}: command failed: $BASH_COMMAND"; trap - ERR' ERR
     local pkg_file install_cmd
@@ -298,11 +276,8 @@ install_via_packagefile() {
     elif command -v dnf &>/dev/null; then
         pkg_file="$DOTFILES_DIR/packages/dnf.txt"
         install_cmd="sudo dnf install -y"
-    elif command -v pacman &>/dev/null; then
-        pkg_file="$DOTFILES_DIR/packages/pacman.txt"
-        install_cmd="sudo pacman -S --noconfirm"
     else
-        warn "No supported package manager found (apt/dnf/pacman)"
+        warn "No supported package manager found (apt/dnf)"
         return 1
     fi
     if [[ ! -f "$pkg_file" ]]; then
@@ -433,7 +408,7 @@ neomutt_ca_line() {
 }
 
 ca_bundle_file() {
-    local f d
+    local f
     if [ -n "${CA_BUNDLE_FILE:-}" ] && [ -f "$CA_BUNDLE_FILE" ]; then
         echo "$CA_BUNDLE_FILE"
         return 0
@@ -443,11 +418,6 @@ ca_bundle_file() {
              /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem; do
         [ -f "$f" ] && { echo "$f"; return 0; }
     done
-    # macOS ships no PEM bundle; ask OpenSSL where its own trust store lives.
-    if command -v openssl &>/dev/null; then
-        d="$(openssl version -d 2>/dev/null | sed -n 's/^OPENSSLDIR: *"\(.*\)"$/\1/p')"
-        [ -n "$d" ] && [ -f "$d/cert.pem" ] && { echo "$d/cert.pem"; return 0; }
-    fi
     return 1
 }
 
@@ -510,36 +480,9 @@ EOF
     } > "$conf"
     info "Written stunnel config for the mail bridge"
 
-    if [[ "$(uname)" == "Darwin" ]]; then
-        local label="com.jlhe.$MAIL_BRIDGE_NAME" plist
-        plist="$HOME/Library/LaunchAgents/$label.plist"
-        mkdir -p "$HOME/Library/LaunchAgents"
-        cat > "$plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key><string>$label</string>
-    <key>ProgramArguments</key>
-    <array>
-        <string>$(command -v stunnel)</string>
-        <string>$conf</string>
-    </array>
-    <key>RunAtLoad</key><true/>
-    <key>KeepAlive</key><true/>
-</dict>
-</plist>
-EOF
-        launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
-        if launchctl bootstrap "gui/$(id -u)" "$plist"; then
-            info "Mail bridge running under launchd ($label)"
-        else
-            warn "could not load $label — start it with: launchctl bootstrap gui/\$(id -u) $plist"
-        fi
-    else
-        local unit_dir="$HOME/.config/systemd/user"
-        mkdir -p "$unit_dir"
-        cat > "$unit_dir/$MAIL_BRIDGE_NAME.service" <<EOF
+    local unit_dir="$HOME/.config/systemd/user"
+    mkdir -p "$unit_dir"
+    cat > "$unit_dir/$MAIL_BRIDGE_NAME.service" <<EOF
 [Unit]
 Description=stunnel TLS bridge to $MAIL_PROVIDER via this host's HTTP proxy
 Documentation=man:stunnel(8)
@@ -554,12 +497,11 @@ RestartSec=5
 [Install]
 WantedBy=default.target
 EOF
-        if systemctl --user daemon-reload 2>/dev/null && \
-           systemctl --user enable --now "$MAIL_BRIDGE_NAME.service" 2>/dev/null; then
-            info "Mail bridge running under systemd ($MAIL_BRIDGE_NAME.service)"
-        else
-            warn "no user service manager here — start the bridge with: systemctl --user enable --now $MAIL_BRIDGE_NAME.service"
-        fi
+    if systemctl --user daemon-reload 2>/dev/null && \
+       systemctl --user enable --now "$MAIL_BRIDGE_NAME.service" 2>/dev/null; then
+        info "Mail bridge running under systemd ($MAIL_BRIDGE_NAME.service)"
+    else
+        warn "no user service manager here — start the bridge with: systemctl --user enable --now $MAIL_BRIDGE_NAME.service"
     fi
 
     if command -v msmtp &>/dev/null; then
@@ -688,18 +630,13 @@ main() {
 
     mkdir -p "$HOME/.cache/neomutt-kernel"
 
-    if [[ "$(uname)" == "Darwin" ]]; then
-        install_via_brewfile || warn "Brewfile install incomplete — some packages may be missing"
-        echo ""
-    else
-        install_via_packagefile || warn "some packages failed — check output above"
-        echo ""
-        # After the package file (may top up an old nvim), before plugin install.
-        install_neovim || warn "neovim install incomplete — the nvim config needs 0.12+"
-        echo ""
-        install_ghostty || true
-        echo ""
-    fi
+    install_via_packagefile || warn "some packages failed — check output above"
+    echo ""
+    # After the package file (may top up an old nvim), before plugin install.
+    install_neovim || warn "neovim install incomplete — the nvim config needs 0.12+"
+    echo ""
+    install_ghostty || true
+    echo ""
 
     MAIL_MODE="${MAIL_MODE:-$(mail_transport_mode)}"
     if [ "$MAIL_MODE" = bridge ]; then
